@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Petualangan Ikan di Laut: Belajar CSS</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito untuk tampilan edukasi anak/remaja yang ceria & mudah dibaca -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #021d3a;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        code, pre {
+            font-family: 'Fira Code', monospace;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Animasi tombol gelembung/3D */
+        .btn-ocean {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25), 0 8px 15px rgba(0, 0, 0, 0.2);
+        }
+        .btn-ocean:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+        .btn-ocean:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Custom Scrollbar untuk modal materi */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.1);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(14, 165, 233, 0.5);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(14, 165, 233, 0.8);
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.88) translateY(15px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-animate {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden text-slate-800">
+
+    <!-- Canvas Utama Bawah Laut -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD (Heads-Up Display) Atas -->
+    <div id="hud" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 bg-slate-900/75 backdrop-blur-md border border-sky-400/30 rounded-2xl px-3 py-2 sm:px-5 sm:py-3 text-white shadow-xl">
+            
+            <!-- Kiri: Level & Nyawa -->
+            <div class="flex items-center gap-3 sm:gap-5">
+                <div class="flex items-center gap-2 bg-sky-500/20 border border-sky-400/40 px-3 py-1 rounded-xl">
+                    <span class="text-xs sm:text-sm uppercase tracking-wider text-sky-300 font-bold">Level</span>
+                    <span id="hudLevel" class="font-display text-lg sm:text-xl font-bold text-amber-300">1/4</span>
+                </div>
+
+                <!-- Nyawa (Hati) -->
+                <div id="hudLives" class="flex items-center gap-1" title="Nyawa">
+                    <!-- Diisi via JS -->
+                </div>
+            </div>
+
+            <!-- Tengah: Progress Target Ikan -->
+            <div class="order-3 sm:order-2 w-full sm:w-auto flex-1 max-w-xs mx-auto">
+                <div class="flex justify-between text-xs font-bold mb-1 px-1">
+                    <span class="text-cyan-200">🐠 Target Ikan Kecil</span>
+                    <span id="hudTargetText" class="text-amber-300">0 / 6</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-sky-400/30 p-0.5">
+                    <div id="hudTargetBar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Kanan: Koin, Skor & Tombol Suara -->
+            <div class="order-2 sm:order-3 flex items-center gap-2 sm:gap-4 pointer-events-auto">
+                <div class="flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/40 px-2.5 py-1 rounded-xl">
+                    <span class="text-base sm:text-lg">🪙</span>
+                    <span id="hudCoins" class="font-display font-bold text-amber-300 text-sm sm:text-base">0</span>
+                </div>
+
+                <div class="flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 rounded-xl">
+                    <span class="text-xs sm:text-sm text-emerald-300 font-bold">Skor:</span>
+                    <span id="hudScore" class="font-display font-bold text-white text-sm sm:text-base">0</span>
+                </div>
+
+                <button id="btnMute" onclick="toggleAudio()" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-white transition cursor-pointer" title="Suara On/Off">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- Petunjuk Kontrol Singkat (Muncul di awal level) -->
+        <div id="controlHint" class="mt-2 text-center transition-opacity duration-500">
+            <span class="inline-block bg-slate-900/65 text-sky-100 text-xs sm:text-sm px-4 py-1.5 rounded-full border border-sky-400/25 backdrop-blur-sm">
+                🎮 Gunakan <b>Panah / WASD</b> atau <b>Sentuh / Geser Layar</b> untuk berenang! Hindari ubur-ubur & bulu babi!
+            </span>
+        </div>
+    </div>
+
+    <!-- ==================== LAYAR START (MENU UTAMA) ==================== -->
+    <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-xs">
+        <div class="modal-animate max-w-xl w-full bg-gradient-to-b from-sky-900/95 to-slate-900/95 border-2 border-sky-400/50 rounded-3xl p-6 sm:p-8 text-center text-white shadow-2xl">
+            <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 text-4xl shadow-lg mb-4 animate-float border-4 border-white/30">
+                🐠
+            </div>
+            <div class="inline-block px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-extrabold uppercase tracking-widest mb-2">
+                Game Edukasi Pemrograman Web
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-amber-300 mb-3">
+                Petualangan Ikan di Laut
+            </h1>
+            <p class="text-sky-100/90 text-sm sm:text-base leading-relaxed mb-6">
+                Bantu <b>Kiko si Ikan Badut</b> menjelajahi 4 zona laut dalam! Kumpulkan ikan kecil & koin emas, hindari rintangan laut, dan kuasai materi <b>CSS (Cascading Style Sheets)</b> di setiap level!
+            </p>
+
+            <!-- Ringkasan 4 Level -->
+            <div class="grid grid-cols-2 gap-2.5 text-left text-xs sm:text-sm mb-6">
+                <div class="bg-slate-800/70 border border-sky-500/30 p-3 rounded-2xl">
+                    <span class="text-amber-300 font-bold block">🌊 Level 1</span>
+                    <span class="text-sky-100">Pengertian & Fungsi CSS</span>
+                </div>
+                <div class="bg-slate-800/70 border border-sky-500/30 p-3 rounded-2xl">
+                    <span class="text-amber-300 font-bold block">🪸 Level 2</span>
+                    <span class="text-sky-100">Jenis-jenis CSS</span>
+                </div>
+                <div class="bg-slate-800/70 border border-sky-500/30 p-3 rounded-2xl">
+                    <span class="text-amber-300 font-bold block">🐚 Level 3</span>
+                    <span class="text-sky-100">Contoh Kode & Penjelasan</span>
+                </div>
+                <div class="bg-slate-800/70 border border-sky-500/30 p-3 rounded-2xl">
+                    <span class="text-amber-300 font-bold block">👑 Level 4</span>
+                    <span class="text-sky-100">Kuis Akhir Master CSS</span>
+                </div>
+            </div>
+
+            <button onclick="startNewGame()" class="btn-ocean w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 text-slate-950 font-display font-bold text-lg sm:text-xl tracking-wide cursor-pointer">
+                🚀 Mulai Petualangan!
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL MATERI PEMBELAJARAN CSS ==================== -->
+    <div id="materialModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md">
+        <div class="modal-animate max-w-2xl w-full max-h-[90vh] flex flex-col bg-white rounded-3xl border-4 border-sky-400 shadow-2xl overflow-hidden">
+            <!-- Header Modal -->
+            <div class="bg-gradient-to-r from-sky-600 via-cyan-600 to-blue-700 px-6 py-4 text-white flex items-center justify-between">
+                <div>
+                    <span id="matBadge" class="inline-block bg-amber-400 text-slate-900 text-xs font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider mb-1">
+                        Peti Ilmu Terbuka!
+                    </span>
+                    <h2 id="matTitle" class="text-xl sm:text-2xl font-bold">Materi Level 1</h2>
+                </div>
+                <div class="text-3xl sm:text-4xl">📜</div>
+            </div>
+
+            <!-- Konten Materi (Scrollable) -->
+            <div id="matContent" class="p-5 sm:p-6 overflow-y-auto custom-scroll space-y-4 text-slate-700 text-sm sm:text-base leading-relaxed">
+                <!-- Diisi dinamis lewat JS -->
+            </div>
+
+            <!-- Footer Tombol Lanjut ke Pertanyaan -->
+            <div class="p-4 sm:px-6 bg-slate-100 border-t border-slate-200 flex justify-end">
+                <button onclick="openQuizFromMaterial()" class="btn-ocean w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-display font-bold text-base sm:text-lg cursor-pointer">
+                    Lanjut ke Tantangan Kuis ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL PERTANYAAN / KUIS ==================== -->
+    <div id="quizModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md">
+        <div class="modal-animate max-w-2xl w-full max-h-[92vh] flex flex-col bg-white rounded-3xl border-4 border-amber-400 shadow-2xl overflow-hidden">
+            <!-- Header Kuis -->
+            <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-6 py-4 text-white flex items-center justify-between">
+                <div>
+                    <span id="quizProgressBadge" class="inline-block bg-slate-900/30 text-white text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+                        Tantangan Level 1
+                    </span>
+                    <h2 id="quizHeaderTitle" class="text-xl sm:text-2xl font-bold">Uji Pemahaman CSS</h2>
+                </div>
+                <button onclick="backToMaterial()" id="btnBackToMat" class="text-xs sm:text-sm bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer">
+                    📖 Baca Materi
+                </button>
+            </div>
+
+            <!-- Body Pertanyaan -->
+            <div class="p-5 sm:p-6 overflow-y-auto custom-scroll space-y-4">
+                <p id="quizQuestion" class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+                    Pertanyaan akan muncul di sini...
+                </p>
+
+                <!-- Blok Kode Opsional pada Soal -->
+                <pre id="quizCodeBlock" class="hidden bg-slate-900 text-cyan-300 p-4 rounded-2xl text-xs sm:text-sm overflow-x-auto border border-slate-700"></pre>
+
+                <!-- Pilihan Jawaban -->
+                <div id="quizOptions" class="space-y-2.5">
+                    <!-- Tombol opsi jawaban via JS -->
+                </div>
+
+                <!-- Kotak Umpan Balik (Feedback) -->
+                <div id="quizFeedback" class="hidden p-4 rounded-2xl border-2 text-sm sm:text-base font-medium">
+                    <!-- Pesan benar/salah -->
+                </div>
+            </div>
+
+            <!-- Footer Kuis -->
+            <div class="p-4 sm:px-6 bg-slate-100 border-t border-slate-200 flex justify-between items-center">
+                <span class="text-xs text-slate-500 font-semibold">Jawab benar untuk membuka gerbang berikutnya!</span>
+                <button id="btnNextAfterQuiz" onclick="handleNextAfterQuiz()" class="hidden btn-ocean px-6 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-display font-bold text-base cursor-pointer">
+                    Lanjutkan ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== LAYAR GAME OVER ==================== -->
+    <div id="gameOverModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="modal-animate max-w-md w-full bg-slate-900 border-2 border-rose-500/60 rounded-3xl p-6 sm:p-8 text-center text-white shadow-2xl">
+            <div class="text-6xl mb-3">🫧😵🫧</div>
+            <h2 class="text-3xl font-bold text-rose-400 mb-2">Yah, Nyawa Habis!</h2>
+            <p class="text-slate-300 text-sm sm:text-base mb-6">
+                Kiko terkena terlalu banyak rintangan laut yang berbahaya. Jangan menyerah, ayo coba lagi!
+            </p>
+            <div class="bg-slate-800/80 rounded-2xl p-4 mb-6 flex justify-around border border-slate-700">
+                <div>
+                    <span class="text-xs text-slate-400 block">Level Tercapai</span>
+                    <span id="goLevel" class="font-display text-xl font-bold text-sky-400">1</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 block">Skor Sementara</span>
+                    <span id="goScore" class="font-display text-xl font-bold text-amber-400">0</span>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="retryCurrentLevel()" class="btn-ocean flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display font-bold text-base cursor-pointer">
+                    🔄 Ulangi Level Ini
+                </button>
+                <button onclick="startNewGame()" class="btn-ocean flex-1 py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-display font-bold text-base cursor-pointer">
+                    🏠 Dari Awal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== LAYAR KEMENANGAN (VICTORY) ==================== -->
+    <div id="victoryModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+        <div class="modal-animate max-w-lg w-full bg-gradient-to-b from-sky-900 via-indigo-950 to-slate-900 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 text-center text-white shadow-2xl relative overflow-hidden">
+            <!-- Lencana Master CSS -->
+            <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-tr from-amber-300 via-yellow-400 to-orange-500 text-5xl shadow-xl mb-3 border-4 border-white animate-float">
+                🏆
+            </div>
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300 text-amber-300 text-xs font-extrabold uppercase tracking-widest mb-2">
+                Lencana Kehormatan Diberikan
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-cyan-200 mb-2">
+                Master CSS Bawah Laut!
+            </h2>
+            <p class="text-sky-100 text-sm sm:text-base mb-6">
+                Luar biasa! Kamu berhasil menaklukkan seluruh 4 zona lautan dan menguasai dasar-dasar <b>Cascading Style Sheets (CSS)</b>!
+            </p>
+
+            <!-- Statistik Akhir -->
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 bg-slate-900/80 border border-sky-400/30 rounded-2xl p-4 mb-6">
+                <div>
+                    <span class="text-xs text-sky-300 block">Total Skor</span>
+                    <span id="vicScore" class="font-display text-xl sm:text-2xl font-bold text-emerald-400">0</span>
+                </div>
+                <div>
+                    <span class="text-xs text-sky-300 block">Koin Emas</span>
+                    <span id="vicCoins" class="font-display text-xl sm:text-2xl font-bold text-amber-400">0</span>
+                </div>
+                <div>
+                    <span class="text-xs text-sky-300 block">Sisa Nyawa</span>
+                    <span id="vicLives" class="font-display text-xl sm:text-2xl font-bold text-rose-400">3</span>
+                </div>
+            </div>
+
+            <button onclick="startNewGame()" class="btn-ocean w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 font-display font-bold text-lg sm:text-xl cursor-pointer">
+                🌊 Main Lagi dari Awal
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. WEB AUDIO API - SINTESIS EFEK SUARA BAWAH LAUT (TANPA FILE EKSTERNAL)
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleAudio() {
+            isMuted = !isMuted;
+            document.getElementById('btnMute').textContent = isMuted ? '🔇' : '🔊';
+            if (!isMuted) {
+                initAudio();
+                playSound('bubble');
+            }
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+
+                if (type === 'catchFish') {
+                    // Nada ceria naik (arpeggio singkat)
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.12); // G5
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                } 
+                else if (type === 'coin') {
+                    // Suara koin gemerincing
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(987.77, now); // B5
+                    osc.frequency.setValueAtTime(1318.51, now + 0.06); // E6
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                } 
+                else if (type === 'hurt') {
+                    // Suara benturan rendah
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.3);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.32);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.33);
+                } 
+                else if (type === 'bubble') {
+                    // Suara gelembung pop
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(650, now + 0.08);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.09);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                }
+                else if (type === 'correct') {
+                    // Melodi jawaban benar
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        gain.gain.setValueAtTime(0.18, now + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.22);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + idx * 0.08 + 0.24);
+                    });
+                }
+                else if (type === 'wrong') {
+                    // Nada salah
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.setValueAtTime(180, now + 0.14);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.32);
+                }
+                else if (type === 'victory') {
+                    // Fanfare kemenangan megah
+                    const melody = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                    const times = [0, 0.12, 0.24, 0.36, 0.54, 0.68];
+                    melody.forEach((freq, i) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + times[i]);
+                        gain.gain.setValueAtTime(0.2, now + times[i]);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + times[i] + 0.35);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + times[i]);
+                        osc.stop(now + times[i] + 0.36);
+                    });
+                }
+            } catch (e) {
+                // Abaikan jika browser memblokir audio sebelum interaksi
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 2. DATA MATERI PEMBELAJARAN & KUIS CSS (LEVEL 1 - 4)
+         * ============================================================================
+         */
+        const LEVEL_DATA = [
+            {
+                level: 1,
+                zoneName: "Terumbu Karang Dangkal",
+                targetFish: 6,
+                obstacleCount: 4,
+                obstacleSpeed: 1.5,
+                bgTop: "#0284c7",
+                bgBottom: "#0c4a6e",
+                material: {
+                    title: "Level 1: Pengertian CSS & Fungsinya",
+                    html: `
+                        <div class="bg-sky-50 border-l-4 border-sky-500 p-4 rounded-r-2xl">
+                            <h3 class="font-bold text-sky-900 text-lg mb-1">Apa itu CSS?</h3>
+                            <p><b>CSS</b> adalah singkatan dari <b>Cascading Style Sheets</b>. CSS merupakan bahasa desain yang digunakan untuk mengatur tampilan dan tata letak elemen-elemen pada halaman web yang dibuat dengan HTML.</p>
+                        </div>
+                        <p>Jika <b>HTML</b> diibaratkan sebagai <i>kerangka tulang</i> sebuah rumah, maka <b>CSS</b> adalah <i>cat warna, dekorasi, dan penataan ruang</i> agar halaman web terlihat menarik, rapi, dan nyaman dilihat!</p>
+                        <div class="bg-amber-50 border border-amber-200 p-4 rounded-2xl">
+                            <h4 class="font-bold text-amber-900 mb-2">✨ Fungsi Utama CSS:</h4>
+                            <ul class="list-disc pl-5 space-y-1.5 text-slate-700">
+                                <li><b>Mengatur Warna & Latar Belakang:</b> Mengubah warna teks, tombol, dan background halaman.</li>
+                                <li><b>Mengatur Tipografi (Huruf):</b> Menentukan jenis font, ukuran teks, dan jarak antar baris.</li>
+                                <li><b>Mengatur Tata Letak (Layout):</b> Mengatur posisi elemen, jarak luar (margin), dan jarak dalam (padding).</li>
+                                <li><b>Desain Responsif:</b> Membuat tampilan website menyesuaikan ukuran layar HP, tablet, maupun laptop.</li>
+                            </ul>
+                        </div>
+                    `
+                },
+                quizzes: [
+                    {
+                        question: "Apa kepanjangan dari CSS dan apa fungsi utamanya dalam pembuatan website?",
+                        options: [
+                            "Computer Style System — untuk menyimpan data pengguna ke database",
+                            "Cascading Style Sheets — untuk mengatur tampilan, warna, huruf, dan tata letak halaman web",
+                            "Creative Script Source — untuk membuat logika matematika di server",
+                            "Cascading Server Syntax — untuk menghubungkan komputer ke internet"
+                        ],
+                        correctIndex: 1,
+                        explanation: "Tepat sekali! CSS (Cascading Style Sheets) berfungsi memperindah dan mengatur tata letak elemen HTML pada halaman web."
+                    }
+                ]
+            },
+            {
+                level: 2,
+                zoneName: "Hutan Kelp & Cahaya Biru",
+                targetFish: 8,
+                obstacleCount: 6,
+                obstacleSpeed: 2.1,
+                bgTop: "#0369a1",
+                bgBottom: "#082f49",
+                material: {
+                    title: "Level 2: Jenis-Jenis CSS",
+                    html: `
+                        <p>Berdasarkan cara penulisan dan penempatannya pada dokumen HTML, CSS dibagi menjadi <b>3 jenis utama</b>:</p>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl">
+                                <h4 class="font-bold text-emerald-900">1. Inline CSS</h4>
+                                <p class="text-sm mb-2">Ditulis langsung di dalam atribut <code>style</code> pada tag HTML tertentu. Hanya memengaruhi satu elemen itu saja.</p>
+                                <pre class="bg-slate-900 text-emerald-300 p-2.5 rounded-xl text-xs overflow-x-auto">&lt;p style="color: blue; font-size: 16px;"&gt;Teks Biru&lt;/p&gt;</pre>
+                            </div>
+
+                            <div class="bg-sky-50 border border-sky-200 p-3.5 rounded-2xl">
+                                <h4 class="font-bold text-sky-900">2. Internal CSS</h4>
+                                <p class="text-sm mb-2">Ditulis di dalam tag <code>&lt;style&gt;...&lt;/style&gt;</code> yang diletakkan di bagian <code>&lt;head&gt;</code> halaman HTML. Berlaku untuk satu halaman tersebut.</p>
+                                <pre class="bg-slate-900 text-sky-300 p-2.5 rounded-xl text-xs overflow-x-auto">&lt;head&gt;
+  &lt;style&gt;
+    h1 { color: orange; }
+  &lt;/style&gt;
+&lt;/head&gt;</pre>
+                            </div>
+
+                            <div class="bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl">
+                                <h4 class="font-bold text-indigo-900">3. External CSS (Paling Direkomendasikan)</h4>
+                                <p class="text-sm mb-2">Ditulis di file terpisah berekstensi <code>.css</code> (misal: <code>style.css</code>), lalu dihubungkan ke HTML menggunakan tag <code>&lt;link&gt;</code>. Satu file CSS bisa mengatur banyak halaman sekaligus!</p>
+                                <pre class="bg-slate-900 text-indigo-300 p-2.5 rounded-xl text-xs overflow-x-auto">&lt;link rel="stylesheet" href="style.css"&gt;</pre>
+                            </div>
+                        </div>
+                    `
+                },
+                quizzes: [
+                    {
+                        question: "Jenis CSS manakah yang ditulis pada file terpisah berekstensi .css dan dihubungkan menggunakan tag <link> agar bisa dipakai oleh banyak halaman web?",
+                        options: [
+                            "Inline CSS",
+                            "Internal CSS",
+                            "External CSS",
+                            "Outline CSS"
+                        ],
+                        correctIndex: 2,
+                        explanation: "Benar! External CSS memisahkan kode desain ke file .css tersendiri sehingga lebih rapi, mudah dikelola, dan dapat digunakan berulang di banyak halaman HTML."
+                    }
+                ]
+            },
+            {
+                level: 3,
+                zoneName: "Palung Karang Bercahaya",
+                targetFish: 10,
+                obstacleCount: 8,
+                obstacleSpeed: 2.6,
+                bgTop: "#1d4ed8",
+                bgBottom: "#091534",
+                material: {
+                    title: "Level 3: Struktur & Contoh Kode CSS",
+                    html: `
+                        <p>Aturan dalam CSS terdiri dari tiga bagian penting: <b>Selector</b>, <b>Property</b>, dan <b>Value</b>.</p>
+                        
+                        <div class="bg-slate-900 text-slate-100 p-4 rounded-2xl text-xs sm:text-sm space-y-1 border border-slate-700">
+                            <div class="text-amber-300 font-bold">/* Contoh Kode CSS */</div>
+                            <div><span class="text-pink-400 font-bold">.kartu-laut</span> {</div>
+                            <div class="pl-4"><span class="text-cyan-300">background-color</span>: <span class="text-emerald-300">#0ea5e9</span>;</div>
+                            <div class="pl-4"><span class="text-cyan-300">color</span>: <span class="text-emerald-300">white</span>;</div>
+                            <div class="pl-4"><span class="text-cyan-300">font-size</span>: <span class="text-emerald-300">18px</span>;</div>
+                            <div class="pl-4"><span class="text-cyan-300">margin</span>: <span class="text-emerald-300">20px</span>;</div>
+                            <div class="pl-4"><span class="text-cyan-300">padding</span>: <span class="text-emerald-300">15px</span>;</div>
+                            <div>}</div>
+                        </div>
+
+                        <div class="bg-sky-50 border border-sky-200 p-4 rounded-2xl space-y-2 text-sm">
+                            <h4 class="font-bold text-sky-900">🔍 Penjelasan Bagian Kode:</h4>
+                            <p>• <b>Selector (<code>.kartu-laut</code>):</b> Menunjuk elemen HTML mana yang ingin diberi gaya (tanda titik <code>.</code> berarti memilih atribut <code>class</code>).</p>
+                            <p>• <b><code>background-color</code>:</b> Mengatur warna latar belakang elemen menjadi biru laut (<code>#0ea5e9</code>).</p>
+                            <p>• <b><code>color</code>:</b> Mengatur warna tulisan/teks menjadi putih (<code>white</code>).</p>
+                            <p>• <b><code>font-size</code>:</b> Mengatur ukuran huruf menjadi <code>18px</code>.</p>
+                            <p>• <b><code>margin</code> vs <code>padding</code>:</b> <code>margin</code> adalah jarak ruang di <b>luar</b> garis tepi elemen, sedangkan <code>padding</code> adalah ruang bantalan di <b>dalam</b> elemen.</p>
+                        </div>
+                    `
+                },
+                quizzes: [
+                    {
+                        question: "Perhatikan potongan kode CSS berikut. Apa fungsi dari properti 'background-color' dan 'margin' pada kode tersebut?",
+                        code: ".kotak {\n  background-color: navy;\n  color: yellow;\n  margin: 25px;\n}",
+                        options: [
+                            "Mengubah warna teks menjadi navy dan jarak dalam kotak 25px",
+                            "Mengubah warna latar belakang kotak menjadi navy dan memberi jarak luar 25px",
+                            "Membuat garis tepi berwarna kuning dan ukuran huruf 25px",
+                            "Menghapus warna kotak dan menyembunyikan elemen"
+                        ],
+                        correctIndex: 1,
+                        explanation: "Hebat! 'background-color' mengatur warna latar belakang elemen (navy), sedangkan 'margin' memberi jarak di bagian luar elemen sebesar 25px."
+                    }
+                ]
+            },
+            {
+                level: 4,
+                zoneName: "Istana Samudra Dalam (Final)",
+                targetFish: 12,
+                obstacleCount: 10,
+                obstacleSpeed: 3.1,
+                bgTop: "#1e1b4b",
+                bgBottom: "#030712",
+                material: {
+                    title: "Level 4: Ringkasan Persiapan Kuis Akhir",
+                    html: `
+                        <div class="bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-amber-500 p-4 rounded-r-2xl">
+                            <h3 class="font-bold text-amber-900 text-lg mb-1">🏁 Tantangan Terakhir!</h3>
+                            <p>Kamu telah mencapai dasar samudra terdalam! Sebelum meraih gelar <b>Master CSS Bawah Laut</b>, selesaikan <b>4 Soal Kuis Akhir</b> berikut.</p>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl text-sm space-y-2">
+                            <p class="font-bold text-slate-800">📌 Ingat Kembali Poin Kunci CSS:</p>
+                            <ul class="list-disc pl-5 space-y-1 text-slate-700">
+                                <li><b>CSS</b> = Cascading Style Sheets (pengatur tampilan web).</li>
+                                <li><b>Inline CSS</b> memakai atribut <code>style=""</code> di tag HTML.</li>
+                                <li><b>Internal CSS</b> memakai tag <code>&lt;style&gt;</code> di bagian <code>&lt;head&gt;</code>.</li>
+                                <li><b>External CSS</b> memakai file <code>.css</code> terpisah dengan tag <code>&lt;link&gt;</code>.</li>
+                                <li>Properti <code>color</code> untuk warna teks, <code>font-size</code> untuk ukuran huruf, dan <code>padding</code> untuk jarak ruang di dalam elemen.</li>
+                            </ul>
+                        </div>
+                    `
+                },
+                quizzes: [
+                    {
+                        question: "Soal 1/4: Jika kita ingin menuliskan CSS langsung di dalam sebuah tag HTML seperti <h2 style='color: red;'>Judul</h2>, cara ini disebut...",
+                        options: [
+                            "External CSS",
+                            "Internal CSS",
+                            "Inline CSS",
+                            "Embedded CSS"
+                        ],
+                        correctIndex: 2,
+                        explanation: "Betul! Menulis gaya langsung di atribut 'style' pada tag HTML disebut Inline CSS."
+                    },
+                    {
+                        question: "Soal 2/4: Tag HTML manakah yang digunakan untuk membungkus kode Internal CSS di bagian <head>?",
+                        options: [
+                            "<css> ... </css>",
+                            "<script> ... <\/script>",
+                            "<design> ... </design>",
+                            "<style> ... </style>"
+                        ],
+                        correctIndex: 3,
+                        explanation: "Tepat! Internal CSS selalu ditempatkan di dalam tag <style>...</style>."
+                    },
+                    {
+                        question: "Soal 3/4: Properti CSS apa yang digunakan untuk mengubah ukuran huruf pada teks?",
+                        options: [
+                            "text-style",
+                            "font-size",
+                            "font-color",
+                            "text-width"
+                        ],
+                        correctIndex: 1,
+                        explanation: "Benar! Properti 'font-size' (contoh: font-size: 20px;) mengatur besar kecilnya ukuran huruf."
+                    },
+                    {
+                        question: "Soal 4/4: Apa perbedaan utama antara 'padding' dan 'margin' dalam CSS?",
+                        options: [
+                            "Padding mengatur jarak di dalam elemen, sedangkan margin mengatur jarak di luar elemen",
+                            "Padding untuk warna teks, sedangkan margin untuk warna latar belakang",
+                            "Padding hanya untuk gambar, sedangkan margin hanya untuk paragraf",
+                            "Tidak ada perbedaan, keduanya memiliki fungsi yang sama persis"
+                        ],
+                        correctIndex: 0,
+                        explanation: "Sempurna! Padding memberi ruang bantalan di dalam batas elemen, sedangkan margin memberi jarak antar elemen di bagian luar."
+                    }
+                ]
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * 3. STATE & VARIABEL GAME ENGINE (HTML5 CANVAS)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        // Status Permainan: 'MENU', 'PLAYING', 'MODAL', 'GAMEOVER', 'VICTORY'
+        let gameState = 'MENU';
+        let currentLevelIdx = 0; // 0 sampai 3 (untuk Level 1 sampai 4)
+        let score = 0;
+        let coins = 0;
+        let lives = 3;
+        const MAX_LIVES = 3;
+        let fishCaughtInLevel = 0;
+
+        // State Kuis Aktif
+        let currentQuizIdx = 0;
+        let quizAnsweredCorrectly = false;
+
+        // Objek Pemain (Kiko si Ikan Badut)
+        const player = {
+            x: 150,
+            y: 300,
+            vx: 0,
+            vy: 0,
+            speed: 5.2,
+            radius: 26,
+            facing: 1, // 1 = kanan, -1 = kiri
+            tailAngle: 0,
+            invulnerableTimer: 0,
+            scalePop: 1
+        };
+
+        // Entitas Dunia Laut
+        let smallFishes = [];
+        let coinItems = [];
+        let obstacles = [];
+        let bubbles = [];
+        let seaweeds = [];
+        let floatingTexts = [];
+        let confettiParticles = [];
+
+        // Input Kontrol (Keyboard & Touch/Mouse)
+        const keys = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            w: false, a: false, s: false, d: false,
+            W: false, A: false, S: false, D: false
+        };
+        let pointerTarget = null; // { x, y } saat disentuh/diklik
+
+        /**
+         * ============================================================================
+         * 4. RESPONSIVE CANVAS & EVENT LISTENERS
+         * ============================================================================
+         */
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            initSeaweeds();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Keyboard Listeners
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = true;
+                pointerTarget = null; // Prioritaskan keyboard jika ditekan
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) {
+                keys[e.key] = false;
+            }
+        });
+
+        // Mouse & Touch Listeners pada Canvas
+        function updatePointer(clientX, clientY) {
+            if (gameState !== 'PLAYING') return;
+            pointerTarget = { x: clientX, y: clientY };
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            initAudio();
+            updatePointer(e.clientX, e.clientY);
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            if (e.buttons === 1) updatePointer(e.clientX, e.clientY);
+        });
+        canvas.addEventListener('mouseup', () => {
+            pointerTarget = null;
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            initAudio();
+            if (e.touches.length > 0) {
+                updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', () => {
+            pointerTarget = null;
+        });
+
+        /**
+         * ============================================================================
+         * 5. INISIALISASI DEKORASI & LEVEL
+         * ============================================================================
+         */
+        function initEnvironment() {
+            bubbles = [];
+            for (let i = 0; i < 32; i++) {
+                bubbles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: 2 + Math.random() * 6,
+                    speed: 0.6 + Math.random() * 1.4,
+                    wobble: Math.random() * Math.PI * 2
+                });
+            }
+            initSeaweeds();
+        }
+
+        function initSeaweeds() {
+            seaweeds = [];
+            const count = Math.floor(width / 55);
+            for (let i = 0; i < count; i++) {
+                seaweeds.push({
+                    x: i * 55 + Math.random() * 30,
+                    height: 60 + Math.random() * 95,
+                    segments: 5,
+                    phase: Math.random() * Math.PI * 2,
+                    color: i % 2 === 0 ? '#059669' : '#10b981'
+                });
+            }
+        }
+
+        function startNewGame() {
+            initAudio();
+            playSound('bubble');
+            currentLevelIdx = 0;
+            score = 0;
+            coins = 0;
+            lives = MAX_LIVES;
+            hideAllModals();
+            document.getElementById('hud').classList.remove('hidden');
+            setupLevel(currentLevelIdx);
+        }
+
+        function retryCurrentLevel() {
+            initAudio();
+            playSound('bubble');
+            lives = MAX_LIVES;
+            hideAllModals();
+            document.getElementById('hud').classList.remove('hidden');
+            setupLevel(currentLevelIdx);
+        }
+
+        function hideAllModals() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('materialModal').classList.add('hidden');
+            document.getElementById('quizModal').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('victoryModal').classList.add('hidden');
+        }
+
+        function setupLevel(levelIdx) {
+            const lvl = LEVEL_DATA[levelIdx];
+            fishCaughtInLevel = 0;
+            gameState = 'PLAYING';
+            pointerTarget = null;
+
+            // Reset posisi pemain di sisi kiri aman
+            player.x = Math.min(120, width * 0.2);
+            player.y = height * 0.5;
+            player.vx = 0;
+            player.vy = 0;
+            player.facing = 1;
+            player.invulnerableTimer = 90; // Kebal 1.5 detik di awal spawn
+
+            // Tampilkan hint kontrol sesaat
+            const hint = document.getElementById('controlHint');
+            hint.style.opacity = '1';
+            setTimeout(() => { hint.style.opacity = '0'; }, 4500);
+
+            // Spawn Ikan Kecil
+            smallFishes = [];
+            const spawnCount = lvl.targetFish + 3; // Lebih banyak sedikit agar mudah dicari
+            for (let i = 0; i < spawnCount; i++) {
+                spawnSmallFish();
+            }
+
+            // Spawn Koin Emas
+            coinItems = [];
+            for (let i = 0; i < 6 + levelIdx * 2; i++) {
+                spawnCoin();
+            }
+
+            // Spawn Rintangan (Ubur-ubur beracun & Bulu babi berduri)
+            obstacles = [];
+            for (let i = 0; i < lvl.obstacleCount; i++) {
+                spawnObstacle(lvl.obstacleSpeed, i);
+            }
+
+            floatingTexts = [];
+            updateHUD();
+        }
+
+        function spawnSmallFish() {
+            const colors = ['#38bdf8', '#f472b6', '#facc15', '#a78bfa', '#34d399'];
+            smallFishes.push({
+                x: 180 + Math.random() * (width - 230),
+                y: 95 + Math.random() * (height - 170),
+                vx: (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 1.3),
+                vy: (Math.random() - 0.5) * 0.8,
+                radius: 13,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tailPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnCoin() {
+            coinItems.push({
+                x: 160 + Math.random() * (width - 210),
+                y: 95 + Math.random() * (height - 170),
+                radius: 12,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnObstacle(baseSpeed, index) {
+            const isJellyfish = index % 2 === 0;
+            // Pastikan jarak spawn cukup jauh dari posisi awal pemain
+            let ox, oy;
+            do {
+                ox = 220 + Math.random() * (width - 270);
+                oy = 100 + Math.random() * (height - 180);
+            } while (Math.hypot(ox - player.x, oy - player.y) < 180);
+
+            obstacles.push({
+                type: isJellyfish ? 'jellyfish' : 'urchin',
+                x: ox,
+                y: oy,
+                vx: isJellyfish ? (Math.random() - 0.5) * baseSpeed : (Math.random() < 0.5 ? -1 : 1) * baseSpeed * 0.85,
+                vy: isJellyfish ? (Math.random() < 0.5 ? -1 : 1) * baseSpeed : (Math.random() - 0.5) * baseSpeed * 0.85,
+                radius: isJellyfish ? 22 : 20,
+                pulsePhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x, y, text, color,
+                life: 55,
+                vy: -1.3
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 6. UPDATE HUD & LOGIKA PEMBELAJARAN / KUIS
+         * ============================================================================
+         */
+        function updateHUD() {
+            const lvl = LEVEL_DATA[currentLevelIdx];
+            document.getElementById('hudLevel').textContent = `${lvl.level}/4`;
+            document.getElementById('hudCoins').textContent = coins;
+            document.getElementById('hudScore').textContent = score;
+
+            // Update Hati Nyawa
+            const livesContainer = document.getElementById('hudLives');
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < MAX_LIVES; i++) {
+                const span = document.createElement('span');
+                span.className = 'text-lg sm:text-xl transition-transform duration-300 ' + (i < lives ? 'scale-100' : 'opacity-30 grayscale scale-75');
+                span.textContent = '❤️';
+                livesContainer.appendChild(span);
+            }
+
+            // Update Progress Bar Target Ikan
+            const clampedCaught = Math.min(fishCaughtInLevel, lvl.targetFish);
+            document.getElementById('hudTargetText').textContent = `${clampedCaught} / ${lvl.targetFish}`;
+            const pct = (clampedCaught / lvl.targetFish) * 100;
+            document.getElementById('hudTargetBar').style.width = `${pct}%`;
+        }
+
+        function triggerLevelMaterial() {
+            gameState = 'MODAL';
+            pointerTarget = null;
+            playSound('correct');
+
+            const lvl = LEVEL_DATA[currentLevelIdx];
+            document.getElementById('matBadge').textContent = `Target Level ${lvl.level} Tercapai! (${lvl.zoneName})`;
+            document.getElementById('matTitle').textContent = lvl.material.title;
+            document.getElementById('matContent').innerHTML = lvl.material.html;
+
+            document.getElementById('materialModal').classList.remove('hidden');
+        }
+
+        function openQuizFromMaterial() {
+            playSound('bubble');
+            document.getElementById('materialModal').classList.add('hidden');
+            currentQuizIdx = 0;
+            renderQuizQuestion();
+            document.getElementById('quizModal').classList.remove('hidden');
+        }
+
+        function backToMaterial() {
+            playSound('bubble');
+            document.getElementById('quizModal').classList.add('hidden');
+            document.getElementById('materialModal').classList.remove('hidden');
+        }
+
+        function renderQuizQuestion() {
+            const lvl = LEVEL_DATA[currentLevelIdx];
+            const quiz = lvl.quizzes[currentQuizIdx];
+            quizAnsweredCorrectly = false;
+
+            document.getElementById('quizProgressBadge').textContent = 
+                lvl.quizzes.length > 1 
+                    ? `Kuis Akhir Level ${lvl.level} • Pertanyaan ${currentQuizIdx + 1} dari ${lvl.quizzes.length}`
+                    : `Pertanyaan Pembuka Level ${lvl.level + 1}`;
+            
+            document.getElementById('quizHeaderTitle').textContent = 
+                lvl.level === 4 ? "Ujian Akhir Master CSS" : `Tantangan CSS Level ${lvl.level}`;
+
+            document.getElementById('quizQuestion').textContent = quiz.question;
+
+            const codeEl = document.getElementById('quizCodeBlock');
+            if (quiz.code) {
+                codeEl.textContent = quiz.code;
+                codeEl.classList.remove('hidden');
+            } else {
+                codeEl.classList.add('hidden');
+            }
+
+            // Reset feedback & tombol lanjut
+            const feedbackEl = document.getElementById('quizFeedback');
+            feedbackEl.classList.add('hidden');
+            document.getElementById('btnNextAfterQuiz').classList.add('hidden');
+
+            // Render opsi jawaban
+            const optionsContainer = document.getElementById('quizOptions');
+            optionsContainer.innerHTML = '';
+
+            const letters = ['A', 'B', 'C', 'D'];
+            quiz.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-slate-200 hover:border-sky-400 hover:bg-sky-50 transition flex items-start gap-3 font-semibold text-slate-700 cursor-pointer";
+                btn.innerHTML = `
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200 text-slate-800 font-bold text-sm shrink-0 mt-0.5">${letters[idx]}</span>
+                    <span class="text-sm sm:text-base">${escapeHTML(optText)}</span>
+                `;
+                btn.onclick = () => checkQuizAnswer(idx, btn);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
+        function checkQuizAnswer(selectedIdx, btnElement) {
+            if (quizAnsweredCorrectly) return;
+
+            const lvl = LEVEL_DATA[currentLevelIdx];
+            const quiz = lvl.quizzes[currentQuizIdx];
+            const feedbackEl = document.getElementById('quizFeedback');
+            const allButtons = document.getElementById('quizOptions').querySelectorAll('button');
+
+            if (selectedIdx === quiz.correctIndex) {
+                // JAWABAN BENAR
+                quizAnsweredCorrectly = true;
+                playSound('correct');
+                score += 150;
+                updateHUD();
+
+                btnElement.classList.remove('border-slate-200', 'hover:border-sky-400', 'hover:bg-sky-50');
+                btnElement.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
+                btnElement.querySelector('span').classList.replace('bg-slate-200', 'bg-emerald-500');
+                btnElement.querySelector('span').classList.replace('text-slate-800', 'text-white');
+
+                // Kunci semua tombol opsi
+                allButtons.forEach(b => b.disabled = true);
+
+                feedbackEl.className = "p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50 text-emerald-900 text-sm sm:text-base font-medium";
+                feedbackEl.innerHTML = `✅ <b>Jawaban Benar! (+150 Poin)</b><br><span class="text-sm mt-1 block">${quiz.explanation}</span>`;
+                feedbackEl.classList.remove('hidden');
+
+                const nextBtn = document.getElementById('btnNextAfterQuiz');
+                if (currentQuizIdx < lvl.quizzes.length - 1) {
+                    nextBtn.textContent = "Soal Berikutnya ➡️";
+                } else if (currentLevelIdx < LEVEL_DATA.length - 1) {
+                    nextBtn.textContent = `Buka Level ${currentLevelIdx + 2} 🚀`;
+                } else {
+                    nextBtn.textContent = "Lihat Kemenangan 🏆";
+                }
+                nextBtn.classList.remove('hidden');
+            } else {
+                // JAWABAN SALAH (Beri kesempatan mencoba ulang + umpan balik mendidik)
+                playSound('wrong');
+                score = Math.max(0, score - 25);
+                updateHUD();
+
+                btnElement.classList.remove('border-slate-200', 'hover:border-sky-400', 'hover:bg-sky-50');
+                btnElement.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-900');
+                btnElement.disabled = true;
+
+                feedbackEl.className = "p-4 rounded-2xl border-2 border-rose-300 bg-rose-50 text-rose-900 text-sm sm:text-base font-medium";
+                feedbackEl.innerHTML = `❌ <b>Kurang tepat! (-25 Poin)</b><br><span class="text-sm mt-1 block">Coba perhatikan kembali materi CSS tadi (kamu bisa klik tombol <b>"📖 Baca Materi"</b> di pojok kanan atas) lalu pilih jawaban yang paling sesuai!</span>`;
+                feedbackEl.classList.remove('hidden');
+            }
+        }
+
+        function handleNextAfterQuiz() {
+            playSound('bubble');
+            const lvl = LEVEL_DATA[currentLevelIdx];
+
+            if (currentQuizIdx < lvl.quizzes.length - 1) {
+                currentQuizIdx++;
+                renderQuizQuestion();
+            } else if (currentLevelIdx < LEVEL_DATA.length - 1) {
+                // Naik ke Level berikutnya
+                document.getElementById('quizModal').classList.add('hidden');
+                currentLevelIdx++;
+                setupLevel(currentLevelIdx);
+            } else {
+                // Tamat semua 4 Level -> Layar Kemenangan!
+                document.getElementById('quizModal').classList.add('hidden');
+                triggerVictory();
+            }
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            playSound('hurt');
+            document.getElementById('goLevel').textContent = `${currentLevelIdx + 1} / 4`;
+            document.getElementById('goScore').textContent = score;
+            document.getElementById('gameOverModal').classList.remove('hidden');
+        }
+
+        function triggerVictory() {
+            gameState = 'VICTORY';
+            playSound('victory');
+            document.getElementById('vicScore').textContent = score;
+            document.getElementById('vicCoins').textContent = coins;
+            document.getElementById('vicLives').textContent = `${lives}/${MAX_LIVES}`;
+            document.getElementById('victoryModal').classList.remove('hidden');
+
+            // Buat partikel konfeti meriah
+            confettiParticles = [];
+            const colors = ['#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#ffffff'];
+            for (let i = 0; i < 120; i++) {
+                confettiParticles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height - height,
+                    w: 6 + Math.random() * 8,
+                    h: 6 + Math.random() * 8,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vy: 2 + Math.random() * 3.5,
+                    vx: (Math.random() - 0.5) * 2,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.15
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. UPDATE FISIKA & LOGIKA PERMAINAN PER FRAME
+         * ============================================================================
+         */
+        function updateGame() {
+            // Update gelembung udara latar belakang (selalu bergerak)
+            bubbles.forEach(b => {
+                b.y -= b.speed;
+                b.wobble += 0.04;
+                b.x += Math.sin(b.wobble) * 0.4;
+                if (b.y < -20) {
+                    b.y = height + 20;
+                    b.x = Math.random() * width;
+                }
+            });
+
+            // Update konfeti saat menang
+            if (gameState === 'VICTORY') {
+                confettiParticles.forEach(p => {
+                    p.y += p.vy;
+                    p.x += p.vx;
+                    p.rot += p.vRot;
+                    if (p.y > height + 20) {
+                        p.y = -20;
+                        p.x = Math.random() * width;
+                    }
+                });
+                return;
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            // 1. Gerakan Pemain (Keyboard atau Sentuhan/Pointer)
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys.ArrowLeft || keys.a || keys.A) moveX -= 1;
+            if (keys.ArrowRight || keys.d || keys.D) moveX += 1;
+            if (keys.ArrowUp || keys.w || keys.W) moveY -= 1;
+            if (keys.ArrowDown || keys.s || keys.S) moveY += 1;
+
+            if (moveX !== 0 || moveY !== 0) {
+                const len = Math.hypot(moveX, moveY);
+                player.vx = (moveX / len) * player.speed;
+                player.vy = (moveY / len) * player.speed;
+            } else if (pointerTarget) {
+                const dx = pointerTarget.x - player.x;
+                const dy = pointerTarget.y - player.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 8) {
+                    player.vx = (dx / dist) * player.speed;
+                    player.vy = (dy / dist) * player.speed;
+                } else {
+                    player.vx *= 0.7;
+                    player.vy *= 0.7;
+                }
+            } else {
+                // Perlambatan halus di dalam air
+                player.vx *= 0.88;
+                player.vy *= 0.88;
+            }
+
+            player.x += player.vx;
+            player.y += player.vy;
+
+            // Arah hadap ikan
+            if (player.vx > 0.25) player.facing = 1;
+            if (player.vx < -0.25) player.facing = -1;
+
+            // Animasi kibasan ekor (lebih cepat saat berenang)
+            const speedMag = Math.hypot(player.vx, player.vy);
+            player.tailAngle += 0.14 + speedMag * 0.06;
+
+            // Efek skala membesar sesaat setelah makan ikan
+            if (player.scalePop > 1) {
+                player.scalePop = Math.max(1, player.scalePop - 0.025);
+            }
+
+            // Timer kebal setelah terkena rintangan
+            if (player.invulnerableTimer > 0) {
+                player.invulnerableTimer--;
+            }
+
+            // Batas layar (agar ikan tidak keluar area)
+            const topBound = 85;
+            const bottomBound = height - 45;
+            const sideBound = 35;
+            player.x = Math.max(sideBound, Math.min(width - sideBound, player.x));
+            player.y = Math.max(topBound, Math.min(bottomBound, player.y));
+
+            // 2. Update Ikan-Ikan Kecil (Target Koleksi)
+            const lvl = LEVEL_DATA[currentLevelIdx];
+            for (let i = smallFishes.length - 1; i >= 0; i--) {
+                const f = smallFishes[i];
+                f.x += f.vx;
+                f.y += f.vy + Math.sin(f.tailPhase) * 0.35;
+                f.tailPhase += 0.18;
+
+                // Pantulkan di tepi layar
+                if (f.x < 40 || f.x > width - 40) f.vx *= -1;
+                if (f.y < 90 || f.y > height - 55) f.vy *= -1;
+
+                // Cek tabrakan dengan Pemain
+                const dist = Math.hypot(player.x - f.x, player.y - f.y);
+                if (dist < player.radius + f.radius) {
+                    playSound('catchFish');
+                    smallFishes.splice(i, 1);
+                    fishCaughtInLevel++;
+                    score += 50;
+                    player.scalePop = 1.25;
+                    addFloatingText(f.x, f.y - 10, "+50 🐠", "#67e8f9");
+                    updateHUD();
+
+                    // Cek apakah target level sudah tercapai
+                    if (fishCaughtInLevel >= lvl.targetFish) {
+                        setTimeout(() => {
+                            if (gameState === 'PLAYING') triggerLevelMaterial();
+                        }, 300);
+                        return;
+                    } else if (smallFishes.length < 3) {
+                        spawnSmallFish();
+                    }
+                }
+            }
+
+            // 3. Update Koin Emas
+            for (let i = coinItems.length - 1; i >= 0; i--) {
+                const c = coinItems[i];
+                c.bobPhase += 0.08;
+                const dist = Math.hypot(player.x - c.x, player.y - (c.y + Math.sin(c.bobPhase) * 4));
+                if (dist < player.radius + c.radius) {
+                    playSound('coin');
+                    coinItems.splice(i, 1);
+                    coins += 1;
+                    score += 20;
+                    addFloatingText(c.x, c.y - 10, "+1 🪙", "#fde047");
+                    updateHUD();
+                }
+            }
+
+            // 4. Update Rintangan (Ubur-ubur & Bulu Babi)
+            for (let i = 0; i < obstacles.length; i++) {
+                const obs = obstacles[i];
+                obs.pulsePhase += 0.07;
+
+                if (obs.type === 'jellyfish') {
+                    // Ubur-ubur bergerak vertikal dengan denyutan
+                    const pulseBoost = Math.max(0.3, Math.sin(obs.pulsePhase) + 1.1);
+                    obs.x += obs.vx;
+                    obs.y += obs.vy * pulseBoost * 0.75;
+                } else {
+                    // Bulu babi berpatroli diagonal/horizontal
+                    obs.x += obs.vx;
+                    obs.y += obs.vy;
+                }
+
+                if (obs.x < 45 || obs.x > width - 45) obs.vx *= -1;
+                if (obs.y < 95 || obs.y > height - 55) obs.vy *= -1;
+
+                // Cek benturan dengan pemain
+                if (player.invulnerableTimer <= 0) {
+                    const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+                    if (dist < player.radius + obs.radius - 5) {
+                        playSound('hurt');
+                        lives--;
+                        player.invulnerableTimer = 110; // Kebal sementara ~1.8 detik
+                        // Efek terpental
+                        const angle = Math.atan2(player.y - obs.y, player.x - obs.x);
+                        player.vx = Math.cos(angle) * 7;
+                        player.vy = Math.sin(angle) * 7;
+                        addFloatingText(player.x, player.y - 20, "-1 ❤️ Awas!", "#fb7185");
+                        updateHUD();
+
+                        if (lives <= 0) {
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // 5. Update Teks Melayang
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy;
+                ft.life--;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. RENDERING VISUAL BAWAH LAUT (CANVAS 2D)
+         * ============================================================================
+         */
+        function drawBackground() {
+            const lvl = LEVEL_DATA[currentLevelIdx];
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
+            grad.addColorStop(0, lvl.bgTop);
+            grad.addColorStop(1, lvl.bgBottom);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Sinar Matahari Menembus Air (God Rays)
+            ctx.save();
+            const rayGrad = ctx.createLinearGradient(0, 0, 0, height * 0.85);
+            rayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+            rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = rayGrad;
+
+            const time = Date.now() * 0.0005;
+            for (let i = 0; i < 5; i++) {
+                const topX = (width * 0.15) + i * (width * 0.18) + Math.sin(time + i) * 35;
+                ctx.beginPath();
+                ctx.moveTo(topX - 30, 0);
+                ctx.lineTo(topX + 45, 0);
+                ctx.lineTo(topX + 160, height * 0.85);
+                ctx.lineTo(topX - 90, height * 0.85);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Dasar Pasir Laut Bergelombang
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width; x += 40) {
+                const waveY = height - 28 + Math.sin(x * 0.015 + currentLevelIdx) * 8;
+                ctx.lineTo(x, waveY);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Rumput Laut Bergoyang
+            const swayTime = Date.now() * 0.0025;
+            seaweeds.forEach(sw => {
+                ctx.save();
+                ctx.strokeStyle = sw.color;
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                let curX = sw.x;
+                let curY = height - 20;
+                ctx.moveTo(curX, curY);
+                const segH = sw.height / sw.segments;
+                for (let s = 1; s <= sw.segments; s++) {
+                    const offset = Math.sin(swayTime + sw.phase + s * 0.7) * (s * 4.5);
+                    ctx.quadraticCurveTo(
+                        curX + offset * 0.5, curY - segH * 0.5,
+                        sw.x + offset, curY - segH
+                    );
+                    curY -= segH;
+                }
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Gelembung Udara
+            bubbles.forEach(b => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.25)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function drawPlayerFish() {
+            // Efek berkedip saat kebal sementara
+            if (player.invulnerableTimer > 0 && Math.floor(player.invulnerableTimer / 6) % 2 === 0) {
+                return;
+            }
+
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.scale(player.facing * player.scalePop, player.scalePop);
+
+            const wag = Math.sin(player.tailAngle) * 7;
+
+            // Sirip Atas & Bawah
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath();
+            ctx.moveTo(-5, -14);
+            ctx.quadraticCurveTo(2, -28, 12, -12);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(-6, 13);
+            ctx.quadraticCurveTo(0, 24, 8, 13);
+            ctx.fill();
+
+            // Ekor Bergoyang
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(-20, 0);
+            ctx.lineTo(-36, -14 + wag);
+            ctx.quadraticCurveTo(-31, 0, -36, 14 + wag);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Badan Utama Ikan Badut (Oranye Cerah)
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 26, 17, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Belang Putih Khas Ikan Badut (Clip di dalam badan)
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 26, 17, 0, 0, Math.PI * 2);
+            ctx.clip();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(5, -20, 6, 40);
+            ctx.fillRect(-13, -20, 5, 40);
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(5, -20, 6, 40);
+            ctx.strokeRect(-13, -20, 5, 40);
+            ctx.restore();
+
+            // Garis tepi badan
+            ctx.strokeStyle = '#9a3412';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 26, 17, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Sirip Samping Beranimasi
+            ctx.fillStyle = '#fdba74';
+            ctx.beginPath();
+            ctx.ellipse(-2, 5, 7, 4, Math.sin(player.tailAngle) * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mata Besar Ekspresif
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(15, -4, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(16.5, -4, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(17.3, -5, 1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Senyum kecil
+            ctx.strokeStyle = '#7c2d12';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(20, 3, 4, 0.2, Math.PI * 0.75);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawSmallFishes() {
+            smallFishes.forEach(f => {
+                ctx.save();
+                ctx.translate(f.x, f.y);
+                const dir = f.vx >= 0 ? 1 : -1;
+                ctx.scale(dir, 1);
+                const wag = Math.sin(f.tailPhase) * 4;
+
+                // Ekor
+                ctx.fillStyle = f.color;
+                ctx.beginPath();
+                ctx.moveTo(-10, 0);
+                ctx.lineTo(-19, -7 + wag);
+                ctx.lineTo(-19, 7 + wag);
+                ctx.closePath();
+                ctx.fill();
+
+                // Badan
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 13, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                // Mata
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(7, -2, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(7.8, -2, 1.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            });
+        }
+
+        function drawCoins() {
+            coinItems.forEach(c => {
+                const bobY = c.y + Math.sin(c.bobPhase) * 4;
+                ctx.save();
+                ctx.translate(c.x, bobY);
+
+                // Cahaya koin
+                ctx.beginPath();
+                ctx.arc(0, 0, c.radius + 4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+                ctx.fill();
+
+                // Lingkaran koin emas
+                ctx.beginPath();
+                ctx.arc(0, 0, c.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#facc15';
+                ctx.fill();
+                ctx.strokeStyle = '#ca8a04';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // Simbol bintang/garis dalam koin
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 12px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('★', 0, 1);
+
+                ctx.restore();
+            });
+        }
+
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                ctx.save();
+                ctx.translate(obs.x, obs.y);
+
+                if (obs.type === 'jellyfish') {
+                    // Ubur-ubur beracun ungu/merah muda berdenyut
+                    const stretch = Math.sin(obs.pulsePhase) * 0.14;
+                    ctx.scale(1 - stretch, 1 + stretch);
+
+                    // Tentakel bergoyang
+                    ctx.strokeStyle = '#e879f9';
+                    ctx.lineWidth = 2.5;
+                    for (let t = -2; t <= 2; t++) {
+                        ctx.beginPath();
+                        ctx.moveTo(t * 6, 4);
+                        const wave = Math.sin(obs.pulsePhase + t) * 5;
+                        ctx.quadraticCurveTo(t * 6 + wave, 16, t * 6 - wave, 26);
+                        ctx.stroke();
+                    }
+
+                    // Kubah Ubur-ubur
+                    ctx.fillStyle = 'rgba(217, 70, 239, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(0, 2, 20, Math.PI, 0);
+                    ctx.quadraticCurveTo(20, 8, 0, 6);
+                    ctx.quadraticCurveTo(-20, 8, -20, 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#f5d0fe';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // Mata marah kecil
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(-6, -4, 2.5, 0, Math.PI * 2);
+                    ctx.arc(6, -4, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Bulu Babi Berduri (Sea Urchin)
+                    ctx.rotate(obs.pulsePhase * 0.3);
+                    const spikes = 14;
+                    ctx.strokeStyle = '#fb7185';
+                    ctx.lineWidth = 2.5;
+                    for (let s = 0; s < spikes; s++) {
+                        const angle = (s / spikes) * Math.PI * 2;
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(angle) * 12, Math.sin(angle) * 12);
+                        ctx.lineTo(Math.cos(angle) * 23, Math.sin(angle) * 23);
+                        ctx.stroke();
+                    }
+
+                    // Inti bulat gelap
+                    ctx.fillStyle = '#1e1b4b';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#f43f5e';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    // Mata menyala
+                    ctx.fillStyle = '#fda4af';
+                    ctx.beginPath();
+                    ctx.arc(-4, -2, 2.2, 0, Math.PI * 2);
+                    ctx.arc(4, -2, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawFloatingTexts() {
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, ft.life / 25);
+                ctx.font = 'bold 16px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function drawConfetti() {
+            if (gameState !== 'VICTORY') return;
+            confettiParticles.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 9. MAIN ANIMATION LOOP
+         * ============================================================================
+         */
+        function gameLoop() {
+            updateGame();
+
+            drawBackground();
+            if (gameState === 'PLAYING' || gameState === 'MODAL' || gameState === 'GAMEOVER') {
+                drawCoins();
+                drawSmallFishes();
+                drawObstacles();
+                drawPlayerFish();
+                drawFloatingTexts();
+            } else if (gameState === 'MENU') {
+                // Ikan berenang santai di latar menu utama
+                player.x = width * 0.5 + Math.cos(Date.now() * 0.001) * (width * 0.28);
+                player.y = height * 0.22 + Math.sin(Date.now() * 0.002) * 20;
+                player.facing = Math.sin(Date.now() * 0.001) < 0 ? 1 : -1;
+                player.tailAngle += 0.16;
+                drawPlayerFish();
+            }
+
+            drawConfetti();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Jalankan saat halaman selesai dimuat
+        window.onload = function () {
+            resizeCanvas();
+            initEnvironment();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
